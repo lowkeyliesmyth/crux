@@ -41,7 +41,7 @@ jobs:
 
       - name: Cache kcov binary
         id: cache-kcov
-        uses: actions/cache@v4.3.0
+        uses: actions/cache@v6.1.0
         with:
           path: /usr/local/bin/kcov
           key: kcov-v43-${{ runner.os }}-${{ runner.arch }}
@@ -60,7 +60,7 @@ jobs:
           sudo make install
 
       - name: Cache shards
-        uses: actions/cache@v4.3.0
+        uses: actions/cache@v6.1.0
         with:
           path: lib
           key: shards-${{ runner.os }}-crystal-${{ env.CRYSTAL_VERSION }}-${{ hashFiles('shard.yml') }}

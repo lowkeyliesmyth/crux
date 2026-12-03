@@ -33,7 +33,7 @@ jobs:
 
       - name: Restore shards
         id: cache
-        uses: actions/cache/restore@v4.3.0
+        uses: actions/cache/restore@v6.1.0
         with:
           # key and path match the ones in `pr-coverage.yml` which runs on push to main and the globally accessible `refs/heads/main` scope that all PR runs can actually restore from.
           path: lib
@@ -49,7 +49,7 @@ jobs:
       # actions/cache saves in a post step gated on `post-if: success()`.
       - name: Save shards
         if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4.3.0
+        uses: actions/cache/save@v6.1.0
         with:
           path: lib
           key: ${{ steps.cache.outputs.cache-primary-key }}
