@@ -12,11 +12,17 @@ on:
         type: boolean
         default: false
 
+permissions:
+  contents: read
+
 jobs:
   recover:
     if: inputs.tag != ''
-    uses: ./.github/workflows/release.yml
+    uses: $/.github/workflows/release.yml
     with:
       existing_tag: ${{ inputs.tag }}
       dry_run: ${{ inputs.dry_run }}
-    secrets: inherit
+    secrets:
+      RELEASE_PAT: ${{ secrets.RELEASE_PAT }}
+      SIGNING_SSH_KEY: ${{ secrets.SIGNING_SSH_KEY }}
+      TAP_RELEASE: ${{ secrets.TAP_RELEASE }}

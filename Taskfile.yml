@@ -37,13 +37,12 @@ tasks:
   actionlint:
     desc: Analyze GitHub Actions workflows
     cmds:
-      #- actionlint
       - zizmor .
 
   actionlint:fix:
-    desc: Analyze and fix GHA workflows
+    desc: Analyze GHA workflows and apply safe fixes
     cmds:
-      - zizmor . --fix=all
+      - zizmor . --fix=safe
 
   docs:
     desc: Generates API usage docs from inline docstrings

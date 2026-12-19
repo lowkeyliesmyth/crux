@@ -31,6 +31,13 @@ on:
       dry_run:
         type: boolean
         default: false
+    secrets:
+      RELEASE_PAT:
+        required: false
+      SIGNING_SSH_KEY:
+        required: false
+      TAP_RELEASE:
+        required: false
 
 permissions:
   contents: read
@@ -309,7 +316,7 @@ jobs:
         with:
           ref: ${{ inputs.existing_tag != '' && needs.prepare.outputs.sha || github.sha }}
           fetch-depth: 0
-          token: ${{ secrets.RELEASE_PAT }}
+          persist-credentials: false
       - name: Download release candidate
         uses: actions/download-artifact@v4.3.0
         with:
@@ -324,6 +331,12 @@ jobs:
       - name: Stage and verify assets, then push the signed tag and publish
         env:
           GH_TOKEN: ${{ secrets.RELEASE_PAT }}
+          # Let Git use this step's GH_TOKEN without storing credentials in the checkout.
+          GIT_CONFIG_COUNT: "2"
+          GIT_CONFIG_KEY_0: credential.https://github.com.helper
+          GIT_CONFIG_VALUE_0: ""
+          GIT_CONFIG_KEY_1: credential.https://github.com.helper
+          GIT_CONFIG_VALUE_1: "!gh auth git-credential"
           EXISTING_TAG: ${{ inputs.existing_tag }}
           TAG: ${{ needs.prepare.outputs.tag }}
           TAG_OBJECT: ${{ needs.prepare.outputs.tag_object }}
@@ -414,7 +427,8 @@ jobs:
           if [[ "$DRAFT" == true ]]; then
             gh release edit "$TAG" --verify-tag --draft=false
           fi
-          gh api "$RELEASE_API" --jq '.draft' | grep -qx false
+          PUBLISHED_DRAFT="$(gh api "$RELEASE_API" --jq '.draft')"
+          [[ "$PUBLISHED_DRAFT" == false ]]
   bump-tap:
     name: Bump homebrew-tap formula
     needs: [prepare, release]
@@ -425,8 +439,8 @@ jobs:
         uses: actions/checkout@v4.3.1
         with:
           repository: lowkeyliesmyth/homebrew-tap
-          token: ${{ secrets.TAP_RELEASE }}
           path: tap
+          persist-credentials: false
 
       - name: Download release artifacts
         uses: actions/download-artifact@v4.3.0
@@ -485,6 +499,12 @@ jobs:
       - name: Open PR against homebrew-tap
         env:
           GH_TOKEN: ${{ secrets.TAP_RELEASE }}
+          # Let Git use this step's GH_TOKEN without storing credentials in the checkout.
+          GIT_CONFIG_COUNT: "2"
+          GIT_CONFIG_KEY_0: credential.https://github.com.helper
+          GIT_CONFIG_VALUE_0: ""
+          GIT_CONFIG_KEY_1: credential.https://github.com.helper
+          GIT_CONFIG_VALUE_1: "!gh auth git-credential"
           VERSION: ${{ needs.prepare.outputs.version }}
           TAG: ${{ needs.prepare.outputs.tag }}
           SIGNING_KEY: ${{ secrets.SIGNING_SSH_KEY }}

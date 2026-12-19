@@ -20,6 +20,10 @@ on:
       - "shard.yml"
       - "shard.lock"
       - ".github/workflows/pr-coverage.yml"
+
+permissions:
+  contents: read
+
 env:
   CRYSTAL_VERSION: "1.21.0"
 
@@ -28,6 +32,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4.3.1
+        with:
+          persist-credentials: false
 
       - uses: crystal-lang/install-crystal@v1.10.0
         with:
