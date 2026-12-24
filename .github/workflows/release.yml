@@ -13,13 +13,17 @@ on:
           - alpha
           - beta
           - rc
-      shame:
-        description: "Force a SHAME bump"
-        type: boolean
-        required: false
-        default: false
+      release_type:
+        description: "PrideVer release type"
+        type: choice
+        required: true
+        default: "DEFAULT"
+        options:
+          - PROUD
+          - DEFAULT
+          - SHAME
       dry_run:
-        description: "Build and verify packages without publishing"
+        description: "Preview the target version and release notes, and verify packages without publishing"
         type: boolean
         required: false
         default: false
@@ -113,7 +117,7 @@ jobs:
         env:
           EXISTING_TAG: ${{ inputs.existing_tag }}
           PRERELEASE: ${{ inputs.prerelease }}
-          SHAME: ${{ inputs.shame }}
+          RELEASE_TYPE: ${{ inputs.release_type }}
           DRY_RUN: ${{ inputs.dry_run }}
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -126,11 +130,6 @@ jobs:
               exit 1
             fi
             git checkout --detach "refs/tags/$TAG"
-            # Recover the notes from the source being released, not the current main.
-            awk -v tag="$TAG" '
-              /^## / { if (found) exit; found = $2 == tag }
-              found { print }
-            ' CHANGELOG.md > candidate/release_notes.md
           else
             BASE="$(git rev-parse HEAD)"
             CURRENT="$(cz version --project)"
@@ -145,15 +144,21 @@ jobs:
               echo "::error::Publish the previous release before starting a new bump"
               exit 1
             fi
-            ARGS=(--yes --changelog --changelog-to-stdout)
+            ARGS=(--yes --changelog)
             if [[ "$PRERELEASE" != none ]]; then
               ARGS+=(--prerelease "$PRERELEASE")
             fi
-            if [[ "$SHAME" == true ]]; then
-              ARGS+=(--increment PATCH --allow-no-commit)
-            fi
+            case "$RELEASE_TYPE" in
+              PROUD) ARGS+=(--increment MAJOR) ;;
+              DEFAULT) ARGS+=(--increment MINOR) ;;
+              SHAME) ARGS+=(--increment PATCH --allow-no-commit) ;;
+              *)
+                echo "::error::Expected release type PROUD, DEFAULT, or SHAME"
+                exit 1
+                ;;
+            esac
             git switch -C release-candidate
-            cz bump "${ARGS[@]}" > candidate/release_notes.md
+            cz bump "${ARGS[@]}"
             VERSION="$(cz version --project)"
             TAG="$(git tag --points-at HEAD)"
             [[ "$TAG" == "v$VERSION" ]]
@@ -162,7 +167,15 @@ jobs:
 
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
           [[ "$VERSION" == "$(awk '/^version:/ {print $2; exit}' shard.yml)" ]]
-          test -s candidate/release_notes.md
+          # Read notes from the candidate's changelog; Commitizen's stdout mode fails for a SHAME bump with no new commits.
+          awk -v tag="$TAG" '
+            /^## / { if (found) exit; found = $2 == tag }
+            found { print }
+          ' CHANGELOG.md > candidate/release_notes.md
+          if [[ ! -s candidate/release_notes.md ]]; then
+            echo "::error::No changelog entry found for $TAG"
+            exit 1
+          fi
           TAG_OBJECT="$(git rev-parse "refs/tags/$TAG^{tag}")"
           if [[ -n "$EXISTING_TAG" ]]; then
             [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$TAG_OBJECT" --jq .verification.verified)" == true ]]
@@ -178,6 +191,18 @@ jobs:
             echo "tag_object=$TAG_OBJECT"
             echo "prerelease=$IS_PRERELEASE"
           } >> "$GITHUB_OUTPUT"
+
+      - name: Show dry-run release preview
+        if: inputs.dry_run == true
+        env:
+          VERSION: ${{ steps.candidate.outputs.version }}
+          TAG: ${{ steps.candidate.outputs.tag }}
+        run: |
+          {
+            printf '## Release preview: `%s`\n\n' "$VERSION"
+            printf 'Target tag: `%s`\n\n' "$TAG"
+            cat candidate/release_notes.md
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload release candidate
         uses: actions/upload-artifact@v4.6.2
